@@ -370,6 +370,56 @@ export class ImapService {
   }
 
   /**
+   * Appends a batch of RFC 5322 drafts to cPanel INBOX.Drafts over a SINGLE authenticated IMAP session
+   * (avoids opening hundreds of separate connections and respects server connection limits).
+   */
+  public async appendBatchToDraftsFolder(
+    rawMimes: Buffer[]
+  ): Promise<{ appendedCount: number; failedCount: number; folder?: string }> {
+    if (rawMimes.length === 0) return { appendedCount: 0, failedCount: 0 };
+    let appendedCount = 0;
+    let failedCount = 0;
+    let folderUsed: string | undefined;
+
+    try {
+      await this.withConnection('append_draft_batch', async (client) => {
+        const mailboxes = await client.list();
+        const paths = mailboxes.map((m) => m.path);
+        const target =
+          mailboxes.find((m) => m.specialUse === '\\Drafts')?.path ||
+          paths.find((p) => /^(INBOX\.)?Drafts$/i.test(p));
+
+        if (!target) return;
+        folderUsed = target;
+
+        for (const raw of rawMimes) {
+          try {
+            await client.append(target, raw, ['\\Draft', '\\Seen']);
+            appendedCount++;
+          } catch {
+            failedCount++;
+          }
+        }
+      });
+
+      this.logger.log({
+        category: 'imap',
+        action: 'append_draft_batch',
+        status: failedCount === 0 ? 'success' : 'warning',
+        message: `Batch synced ${appendedCount}/${rawMimes.length} drafts to cPanel "${folderUsed ?? 'INBOX.Drafts'}" (${failedCount} failed)`,
+      });
+    } catch (err) {
+      this.logger.log({
+        category: 'imap',
+        action: 'append_draft_batch',
+        status: 'warning',
+        message: `Batch cPanel Drafts sync interrupted after ${appendedCount} drafts: ${redactString(err instanceof Error ? err.message : String(err))}`,
+      });
+    }
+    return { appendedCount, failedCount, folder: folderUsed };
+  }
+
+  /**
    * Scans cPanel's IMAP Sent folder envelopes to build a set of recipient emails
    * already contacted historically (including emails sent directly from Webmail).
    */

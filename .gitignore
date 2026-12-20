@@ -12,3 +12,5 @@ secrets.enc.json
 .vault.key
 *.log
 .DS_Store
+
+.vercel

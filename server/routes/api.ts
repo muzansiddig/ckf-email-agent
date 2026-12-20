@@ -608,6 +608,25 @@ export function createApiRouter(deps: ApiDeps): Router {
     })
   );
 
+  router.post(
+    '/sheets/generate-template-drafts',
+    asyncHandler(async (req, res) => {
+      const schema = z.object({
+        rowIds: z.array(z.number().int().positive()).optional(),
+        replaceExistingDrafts: z.boolean().optional(),
+        followupDays: z.number().int().min(1).max(180).optional(),
+        syncToCpanelDrafts: z.boolean().optional(),
+        maxImapSync: z.number().int().min(0).max(1000).optional(),
+      });
+      const body = schema.parse(req.body ?? {});
+      const result = await deps.sheetCampaign.generateOfficialTemplateDraftsForEligible({
+        ...body,
+        syncToCpanelDrafts: body.syncToCpanelDrafts ?? deps.secrets.hasEmailPassword(),
+      });
+      res.status(201).json({ ok: true, ...result });
+    })
+  );
+
   // ==================== FLOATING GEMINI AI COPILOT CHAT ====================
 
   router.post(

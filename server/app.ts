@@ -60,7 +60,7 @@ export function createAppRuntime(config: AppConfig, options: CreateAppOptions = 
   const workflow = new WorkflowService(config, repo, smtp, imap, gemini, dedup, logger);
   const syncManager = new EmailSyncManager(config, repo, imap, gemini, workflow, logger);
   const followupScheduler = new FollowUpScheduler(config, repo, gemini, logger);
-  const sheetCampaign = new SheetCampaignService(repo, imap, workflow, logger);
+  const sheetCampaign = new SheetCampaignService(repo, imap, smtp, workflow, logger);
   const geminiChat = new GeminiChatService(config, secrets, repo, workflow, sheetCampaign, logger);
 
   const app = express();

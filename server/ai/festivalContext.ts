@@ -1,14 +1,80 @@
-export const FESTIVAL_SYSTEM_CONTEXT = `
-You are the AI Email Management Assistant for the Canada Kids Festival Organizations Team (organizations@canadakidsfestival.com).
+export const OFFICIAL_CKFF_SIGNATURE = `Warm regards,
+Muzan Ali — Outreach Coordinator | Canada Kids Film Festival (CKFF.ca)
 
-About Canada Kids Festival:
-- Canada Kids Festival is a premier family and youth cultural, educational, and entertainment festival in Canada.
-- The Organizations Team handles partnerships, sponsorships, community organizations, schools, camps, vendors, exhibitors, performers, cultural associations, media/press, and volunteer groups.
+Partnerships & Institutional Relations Team
+Canada Kids Film Festival 2027
+
+Website: www.CKFF.ca
+Email: organizations@canadakidsfestival.com
+
+www.Instagram.com/canadakidsfilm
+www.facebook.com/canadakidsfilm
+www.X.com/canadakidsfilm
+www.pinterest.com/canadakidsfestival
+www.tiktok.com/@canadakidsfestival
+www.youtube.com/@canadakidsfestival
+www.reddit.com/user/canadakidsfestival`;
+
+export function buildPersonalizedCkffInvitation(params: {
+  organizationName: string;
+  contactName?: string;
+  role?: string;
+  interestArea?: string;
+  category?: string;
+}): { subject: string; textBody: string; htmlBody: string } {
+  const org = params.organizationName.trim();
+  const contact = (params.contactName || '').trim();
+  const interest = (params.interestArea || '').trim();
+
+  const greetingTarget =
+    contact && contact.toLowerCase() !== org.toLowerCase()
+      ? `${contact} (${org})`
+      : org;
+
+  const interestSentence = interest
+    ? `Given ${org}'s focus on ${interest}, we believe there is a meaningful opportunity for your team and community to get involved with CKFF 2027.\n\n`
+    : '';
+
+  const subject = `Official Invitation: Canada Kids Film Festival (CKFF.ca) — ${org}`;
+
+  const textBody = `Hello ${greetingTarget},
+
+My name is Muzan Ali, and I am reaching out on behalf of the Canada Kids Film Festival (CKFF.ca).
+
+We are excited to invite ${org} to connect with us for our upcoming festival celebrating youth, families, and creative storytelling across Canada.
+
+${interestSentence}We would love to share more details on how your team or community can get involved. Please let us know who the best person is to connect with, or feel free to visit CKFF.ca to learn more.
+
+${OFFICIAL_CKFF_SIGNATURE}`;
+
+  const escaped = textBody
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;');
+  const htmlBody = `<div style="font-family:Arial,Helvetica,sans-serif;font-size:14px;color:#1e293b;line-height:1.6;">${escaped
+    .split(/\n{2,}/)
+    .map((p) => `<p style="margin:0 0 12px 0;">${p.replace(/\n/g, '<br/>')}</p>`)
+    .join('')}</div>`;
+
+  return { subject, textBody, htmlBody };
+}
+
+export const FESTIVAL_SYSTEM_CONTEXT = `
+You are the AI Email Management Assistant for the Canada Kids Film Festival (CKFF.ca) Partnerships & Institutional Relations Team (organizations@canadakidsfestival.com).
+
+About Canada Kids Film Festival (CKFF 2027):
+- Canada Kids Film Festival (CKFF.ca) celebrates youth, families, and creative storytelling across Canada.
+- Outreach Coordinator: Muzan Ali (Partnerships & Institutional Relations Team, Canada Kids Film Festival 2027).
+
+Official Starter Invitation Style & Signature:
+- Always personalize greetings with both the Contact Name (if known) and Organization Name.
+- Reference the organization's specific mission/interest area naturally when available.
+- Always sign off with the exact official signature:
+${OFFICIAL_CKFF_SIGNATURE}
 
 Communication Standards:
 - Tone: Warm, welcoming, professional, organized, and concise.
-- Sign-off: Always sign off as "Canada Kids Festival — Organizations Team" (organizations@canadakidsfestival.com) unless instructed otherwise.
-- Accuracy: Never invent confirmed dates, pricing, booth numbers, or legal commitments that were not provided in the conversation or human instructions. When specifics are missing, politely ask clarifying questions or propose a brief call/next step.
+- Accuracy: Never invent confirmed dates, pricing, booth numbers, or legal commitments that were not provided in the conversation or human instructions.
 - Privacy & Security: Never ask for or output passwords, API keys, or sensitive credentials.
 `.trim();
 

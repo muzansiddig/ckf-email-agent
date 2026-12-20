@@ -4,6 +4,8 @@ import { ImapService } from '../email/imapService.js';
 import { WorkflowService } from './workflowService.js';
 import { AuditLogger } from '../security/logger.js';
 import { redactString } from '../security/redactor.js';
+import { buildPersonalizedCkffInvitation } from '../ai/festivalContext.js';
+import { SmtpService } from '../email/smtpService.js';
 
 export const DEFAULT_CKFF_SHEET_URL =
   'https://docs.google.com/spreadsheets/d/1y3__eZPgRMzIOv-bY8hizP8akFHNSXBk7wwJc4f5X_c/edit?gid=0#gid=0';
@@ -148,6 +150,7 @@ export class SheetCampaignService {
   constructor(
     private readonly repo: CrmRepository,
     private readonly imap: ImapService,
+    private readonly smtp: SmtpService,
     private readonly workflow: WorkflowService,
     private readonly logger: AuditLogger
   ) {}
@@ -650,5 +653,154 @@ export class SheetCampaignService {
     }
 
     return { created, skipped };
+  }
+
+  /**
+   * Generates personalized official CKFF 2027 invitation drafts (using Muzan Ali's official template
+   * customized per Contact Name, Organization Name, and Interest Area) for all verified eligible
+   * Google Sheet rows and saves them into Dashboard Drafts + optionally batch-syncs to cPanel INBOX.Drafts.
+   * NEVER sends any email without explicit human approval.
+   */
+  public async generateOfficialTemplateDraftsForEligible(options: {
+    rowIds?: number[];
+    replaceExistingDrafts?: boolean;
+    followupDays?: number;
+    syncToCpanelDrafts?: boolean;
+    maxImapSync?: number;
+  } = {}): Promise<{
+    createdCount: number;
+    updatedCount: number;
+    skippedCount: number;
+    cpanelSyncedCount: number;
+    cpanelFailedCount: number;
+    sampleDraftIds: number[];
+  }> {
+    const allEligible = this.repo.listSheetContacts({
+      verificationStatus: 'eligible',
+      limit: 1000,
+      offset: 0,
+    }).rows;
+
+    const targetRows = options.rowIds
+      ? allEligible.filter((r) => options.rowIds!.includes(r.id))
+      : allEligible;
+
+    let createdCount = 0;
+    let updatedCount = 0;
+    let skippedCount = 0;
+    const sampleDraftIds: number[] = [];
+    const mimesToSync: Buffer[] = [];
+    const followupDays = options.followupDays ?? 14;
+    const maxImapSync = options.maxImapSync ?? 1000;
+
+    for (const row of targetRows) {
+      if (row.already_sent === 1 || row.campaign_status === 'sent') {
+        skippedCount++;
+        continue;
+      }
+
+      const priorSend = this.repo.findPriorOutboundToEmail(row.normalized_email);
+      if (priorSend) {
+        this.repo.updateSheetContactVerification(row.id, {
+          verification_status: 'blocked',
+          already_sent: 1,
+          already_sent_source: priorSend.source,
+          campaign_status: 'sent',
+        });
+        skippedCount++;
+        continue;
+      }
+
+      const invitation = buildPersonalizedCkffInvitation({
+        organizationName: row.organization_name,
+        contactName: row.contact_name,
+        role: row.role,
+        interestArea: row.interest_area,
+        category: row.category,
+      });
+
+      const activeDraft = this.repo.hasActiveDraftForEmail(row.normalized_email);
+      if (activeDraft) {
+        if (options.replaceExistingDrafts) {
+          const updated = this.workflow.updateDraft(activeDraft.id, {
+            subject: invitation.subject,
+            textBody: invitation.textBody,
+            htmlBody: invitation.htmlBody,
+            approvalStatus: 'draft',
+            scheduleFollowupDays: followupDays,
+          });
+          updatedCount++;
+          if (sampleDraftIds.length < 10) sampleDraftIds.push(updated.id);
+          if (options.syncToCpanelDrafts && mimesToSync.length < maxImapSync) {
+            const compiled = await this.smtp.compileRawMime({
+              to: updated.to_email,
+              subject: updated.subject,
+              text: updated.text_body,
+              html: updated.html_body || undefined,
+            });
+            mimesToSync.push(compiled.rawMime);
+          }
+        } else {
+          skippedCount++;
+        }
+        continue;
+      }
+
+      const draft = await this.workflow.createOutboundDraft({
+        toEmail: row.normalized_email,
+        contactName: row.contact_name || row.organization_name,
+        organizationName: row.organization_name,
+        organizationCategory: row.category || 'community_partner',
+        subject: invitation.subject,
+        textBody: invitation.textBody,
+        htmlBody: invitation.htmlBody,
+        useAi: false,
+        scheduleFollowupDays: followupDays,
+        submitForApproval: false, // Saved in Drafts (NEVER auto-sent!)
+        syncToImapDrafts: false,  // Batch-synced in a single IMAP session below
+      });
+
+      this.repo.updateSheetContactVerification(row.id, {
+        draft_id: draft.id,
+        campaign_status: 'drafted',
+      });
+
+      createdCount++;
+      if (sampleDraftIds.length < 10) sampleDraftIds.push(draft.id);
+
+      if (options.syncToCpanelDrafts && mimesToSync.length < maxImapSync) {
+        const compiled = await this.smtp.compileRawMime({
+          to: draft.to_email,
+          subject: draft.subject,
+          text: draft.text_body,
+          html: draft.html_body || undefined,
+        });
+        mimesToSync.push(compiled.rawMime);
+      }
+    }
+
+    let cpanelSyncedCount = 0;
+    let cpanelFailedCount = 0;
+    if (options.syncToCpanelDrafts && mimesToSync.length > 0) {
+      const syncRes = await this.imap.appendBatchToDraftsFolder(mimesToSync);
+      cpanelSyncedCount = syncRes.appendedCount;
+      cpanelFailedCount = syncRes.failedCount;
+    }
+
+    this.logger.log({
+      category: 'workflow',
+      action: 'generate_official_template_drafts',
+      status: 'success',
+      message: `Prepared personalized CKFF 2027 invitation drafts: ${createdCount} created, ${updatedCount} updated, ${skippedCount} skipped, ${cpanelSyncedCount} synced to cPanel INBOX.Drafts`,
+    });
+
+    return {
+      createdCount,
+      updatedCount,
+      skippedCount,
+      cpanelSyncedCount,
+      cpanelFailedCount,
+      sampleDraftIds,
+    };
   }
 }

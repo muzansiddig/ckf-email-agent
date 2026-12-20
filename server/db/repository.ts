@@ -868,7 +868,7 @@ export class CrmRepository {
        LEFT JOIN organizations o ON o.id = d.organization_id
        LEFT JOIN contacts c ON c.id = d.contact_id
        ORDER BY d.updated_at DESC
-       LIMIT 200`
+       LIMIT 1000`
     );
   }
 

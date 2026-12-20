@@ -24,6 +24,23 @@ export const ApprovalsPanel: React.FC<ApprovalsPanelProps> = ({
   const [editSubject, setEditSubject] = useState('');
   const [editBody, setEditBody] = useState('');
   const [busyId, setBusyId] = useState<number | null>(null);
+  const [search, setSearch] = useState('');
+  const [page, setPage] = useState(0);
+  const pageSize = 25;
+
+  const filteredDrafts = drafts.filter((d) => {
+    if (!search.trim()) return true;
+    const q = search.toLowerCase();
+    return (
+      d.to_email.toLowerCase().includes(q) ||
+      d.subject.toLowerCase().includes(q) ||
+      (d.organization_name ?? '').toLowerCase().includes(q) ||
+      (d.contact_name ?? '').toLowerCase().includes(q)
+    );
+  });
+  const totalPages = Math.max(1, Math.ceil(filteredDrafts.length / pageSize));
+  const currentPage = Math.min(page, totalPages - 1);
+  const visibleDrafts = filteredDrafts.slice(currentPage * pageSize, (currentPage + 1) * pageSize);
 
   const startEdit = (d: DraftItem) => {
     setEditingId(d.id);
@@ -122,7 +139,40 @@ export const ApprovalsPanel: React.FC<ApprovalsPanelProps> = ({
 
   return (
     <div className="space-y-4">
-      {drafts.map((d) => {
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3">
+        <input
+          type="text"
+          value={search}
+          onChange={(e) => {
+            setSearch(e.target.value);
+            setPage(0);
+          }}
+          placeholder="Search drafts by organization, recipient email, or subject..."
+          className="w-full max-w-md rounded-lg border border-slate-300 px-3 py-1.5 text-xs focus:border-indigo-500 focus:outline-none"
+        />
+        <div className="flex items-center gap-2 text-xs text-slate-600">
+          <span>
+            Showing {filteredDrafts.length === 0 ? 0 : currentPage * pageSize + 1}–
+            {Math.min((currentPage + 1) * pageSize, filteredDrafts.length)} of {filteredDrafts.length}
+          </span>
+          <button
+            disabled={currentPage === 0}
+            onClick={() => setPage(Math.max(0, currentPage - 1))}
+            className="rounded border border-slate-300 px-2 py-1 disabled:opacity-40"
+          >
+            Prev
+          </button>
+          <button
+            disabled={currentPage + 1 >= totalPages}
+            onClick={() => setPage(Math.min(totalPages - 1, currentPage + 1))}
+            className="rounded border border-slate-300 px-2 py-1 disabled:opacity-40"
+          >
+            Next
+          </button>
+        </div>
+      </div>
+
+      {visibleDrafts.map((d) => {
         const isEditing = editingId === d.id;
         const isBusy = busyId === d.id;
         return (
