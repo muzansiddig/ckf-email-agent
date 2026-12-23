@@ -15,6 +15,10 @@
     "build": "npm run build:server && npm run build:client",
     "start": "node dist/server/index.js",
     "secrets:setup": "tsx server/cli/setupSecrets.ts",
+    "send:bulk": "tsx server/cli/bulkSendDrafts.ts",
+    "recover:bounces": "tsx server/cli/recoverQuotaBounces.ts",
+    "audit:bounces": "tsx server/cli/auditAndRecoverBounces.ts",
+    "clean:drafts": "tsx server/cli/cleanDraftsQueue.ts",
     "test": "tsx --test tests/unit.test.ts",
     "test:e2e": "tsx server/cli/e2eLiveTest.ts"
   },

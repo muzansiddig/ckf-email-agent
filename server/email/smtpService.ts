@@ -138,7 +138,6 @@ export class SmtpService {
     const fromHeader = `"${this.config.EMAIL_DISPLAY_NAME}" <${this.config.EMAIL_ADDRESS}>`;
 
     const headers: Record<string, string> = {
-      'X-Mailer': 'CanadaKidsFestival-AI-Email-Agent/1.0',
       ...(request.customHeaders ?? {}),
     };
     if (request.inReplyTo) headers['In-Reply-To'] = request.inReplyTo;

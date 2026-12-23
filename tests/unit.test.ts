@@ -187,7 +187,7 @@ test('3. Human approval gate, SMTP send + headers, duplicate prevention, reply d
     assert.equal(sendResult.draft.approval_status, 'sent');
     assert.ok(sendResult.smtp.messageId.endsWith('@canadakidsfestival.com>'));
     assert.ok(smtpServer.messages[0].rawData.includes(`Message-ID: ${sendResult.smtp.messageId}`));
-    assert.ok(smtpServer.messages[0].rawData.includes('X-Mailer: CanadaKidsFestival-AI-Email-Agent/1.0'));
+    assert.ok(!smtpServer.messages[0].rawData.includes('X-Mailer:'), 'No automated X-Mailer header should be added');
 
     // Follow-up was automatically scheduled
     const scheduledFollowUps = runtime.repo.listFollowUps('scheduled');

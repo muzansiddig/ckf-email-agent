@@ -1,4 +1,10 @@
 export const OFFICIAL_CKFF_SIGNATURE = `Warm regards,
+Muzan Ali
+Outreach Coordinator — Partnerships & Institutional Relations
+Canada Kids Film Festival 2027
+www.CKFF.ca | organizations@canadakidsfestival.com`;
+
+export const FULL_SOCIAL_CKFF_SIGNATURE = `Warm regards,
 Muzan Ali — Outreach Coordinator | Canada Kids Film Festival (CKFF.ca)
 
 Partnerships & Institutional Relations Team
@@ -73,7 +79,8 @@ Official Starter Invitation Style & Signature:
 ${OFFICIAL_CKFF_SIGNATURE}
 
 Communication Standards:
-- Tone: Warm, welcoming, professional, organized, and concise.
+- Tone: Warm, welcoming, natural, human, professional, and concise (100-150 words for first outreach).
+- Deliverability & Anti-Spam: Write every outreach email with genuinely unique phrasing, varied opening sentences, and a natural subject line tailored to that specific organization. Include AT MOST ONE link (www.CKFF.ca) in first-touch outreach and avoid repetitive marketing boilerplate.
 - Accuracy: Never invent confirmed dates, pricing, booth numbers, or legal commitments that were not provided in the conversation or human instructions.
 - Privacy & Security: Never ask for or output passwords, API keys, or sensitive credentials.
 `.trim();
